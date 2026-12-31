@@ -2,6 +2,7 @@ import React, { useState, useRef, useImperativeHandle, forwardRef, useCallback, 
 import Draggable from 'react-draggable';
 import Hexagon from './Hexagon';
 import styles from './HoneycombGrid.module.css';
+import { drawHexagonText } from '../utils/exportText';
 
 // Hexagon Geometry Constants
 const HEX_WIDTH = 200;
@@ -72,6 +73,7 @@ const DraggableHexagon = React.memo(({ item, index, isCenter, position, onStop, 
             <div
                 ref={nodeRef}
                 className="hexagon-item"
+                data-hex-id={id}
                 style={{
                     position: 'absolute',
                     top: 0,
@@ -109,6 +111,8 @@ const DraggableHexagon = React.memo(({ item, index, isCenter, position, onStop, 
 });
 
 const HoneycombGrid = forwardRef(({ items, centerItem, onHexagonClick, isLoaded }, ref) => {
+    const gridRef = useRef(null);
+
     // State to track positions: { [id]: { x, y, q, r } }
     // Initialize from localStorage if available
     const [positions, setPositions] = useState(() => {
@@ -247,62 +251,6 @@ const HoneycombGrid = forwardRef(({ items, centerItem, onHexagonClick, isLoaded 
                     ctx.closePath();
                 };
 
-                // Helper to wrap text with word priority
-                const wrapText = (text, maxWidth, maxLines) => {
-                    const words = text.split(' ');
-                    let lines = [];
-                    let currentLine = words[0];
-
-                    for (let i = 1; i < words.length; i++) {
-                        const word = words[i];
-                        const width = ctx.measureText(currentLine + " " + word).width;
-                        if (width < maxWidth) {
-                            currentLine += " " + word;
-                        } else {
-                            lines.push(currentLine);
-                            currentLine = word;
-                        }
-                    }
-                    lines.push(currentLine);
-
-                    // Handle lines that are still too long (single giant words)
-                    const finalLines = [];
-                    for (let line of lines) {
-                        if (ctx.measureText(line).width <= maxWidth) {
-                            finalLines.push(line);
-                        } else {
-                            // Break long line character by character
-                            let subLine = '';
-                            for (let char of line) {
-                                if (ctx.measureText(subLine + char).width > maxWidth) {
-                                    if (subLine) finalLines.push(subLine);
-                                    subLine = char;
-                                } else {
-                                    subLine += char;
-                                }
-                            }
-                            if (subLine) finalLines.push(subLine);
-                        }
-                    }
-
-                    // Limit lines and truncate
-                    if (finalLines.length > maxLines) {
-                        const visibleLines = finalLines.slice(0, maxLines);
-                        const lastLineIndex = maxLines - 1;
-                        let lastLine = visibleLines[lastLineIndex];
-
-                        if (finalLines.length > maxLines) {
-                            if (lastLine.length > 3) {
-                                visibleLines[lastLineIndex] = lastLine.substring(0, lastLine.length - 3) + '...';
-                            } else {
-                                visibleLines[lastLineIndex] = lastLine + '...';
-                            }
-                        }
-                        return visibleLines;
-                    }
-                    return finalLines;
-                };
-
                 // Collect all hexagons with their data
                 const hexagons = [];
 
@@ -396,44 +344,12 @@ const HoneycombGrid = forwardRef(({ items, centerItem, onHexagonClick, isLoaded 
                     ctx.stroke();
                     ctx.restore();
 
-                    // Draw text
-                    ctx.save();
-                    ctx.textAlign = 'center';
-                    ctx.textBaseline = 'middle';
-
-                    // Title
-                    if (hex.data.title) {
-                        ctx.fillStyle = hex.data.titleColor || 'white';
-                        ctx.font = 'bold 20px Arial';
-                        ctx.shadowColor = 'rgba(0, 0, 0, 0.9)';
-                        ctx.shadowBlur = 4;
-                        ctx.shadowOffsetY = 2;
-
-                        const lines = wrapText(hex.data.title.toUpperCase(), HEX_WIDTH - 60, 2);
-                        const titleStartY = canvasY - 15 - ((lines.length - 1) * 12);
-
-                        lines.forEach((line, i) => {
-                            ctx.fillText(line, canvasX, titleStartY + (i * 24));
-                        });
+                    // Draw text using the editor's own line breaks and styles
+                    const hexId = hex.isCenter ? 'center' : hex.data.id;
+                    const hexElement = gridRef.current.querySelector(`[data-hex-id="${hexId}"]`);
+                    if (hexElement) {
+                        drawHexagonText(ctx, hexElement, canvasX, canvasY, HEX_WIDTH, HEX_HEIGHT);
                     }
-
-                    // Subtitle
-                    if (hex.data.subtitle) {
-                        ctx.fillStyle = hex.data.subtitleColor || 'rgba(255, 255, 255, 0.8)';
-                        ctx.font = '600 17px Arial';
-                        ctx.shadowColor = 'rgba(0, 0, 0, 0.9)';
-                        ctx.shadowBlur = 4;
-                        ctx.shadowOffsetY = 2;
-
-                        const lines = wrapText(hex.data.subtitle, HEX_WIDTH - 60, 2);
-                        const subtitleStartY = canvasY + 25 - ((lines.length - 1) * 10);
-
-                        lines.forEach((line, i) => {
-                            ctx.fillText(line, canvasX, subtitleStartY + (i * 20));
-                        });
-                    }
-
-                    ctx.restore();
                 });
 
                 // Convert canvas to blob and download
@@ -582,7 +498,7 @@ const HoneycombGrid = forwardRef(({ items, centerItem, onHexagonClick, isLoaded 
     }, [positions]);
 
     return (
-        <div className={styles.gridContainer} id="honeycomb-grid-container">
+        <div ref={gridRef} className={styles.gridContainer} id="honeycomb-grid-container">
             <div className={styles.gridOrigin} style={{ transform: `scale(${scale}) translate(${translate.x}px, ${translate.y}px)` }}>
                 <DraggableHexagon
                     item={centerItem}
