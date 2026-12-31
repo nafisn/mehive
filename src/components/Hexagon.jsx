@@ -47,8 +47,8 @@ const Hexagon = React.memo(({
                 style={bgStyle}
             >
                 <div className={styles.hexagonContent}>
-                    <h3 className={styles.title} style={{ color: titleColor || 'white' }}>{title}</h3>
-                    {subtitle && <p className={styles.subtitle} style={{ color: subtitleColor || 'rgba(255, 255, 255, 0.8)' }}>{subtitle}</p>}
+                    <h3 data-hex-text className={styles.title} style={{ color: titleColor || 'white' }}>{title}</h3>
+                    {subtitle && <p data-hex-text className={styles.subtitle} style={{ color: subtitleColor || 'rgba(255, 255, 255, 0.8)' }}>{subtitle}</p>}
                 </div>
             </div>
         </div>
